@@ -1,0 +1,15 @@
+{
+  "name": "Massif",
+  "short_name": "Massif",
+  "description": "Combien manger, quoi soulever. Chaque jour.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F6F4F0",
+  "theme_color": "#F6F4F0",
+  "orientation": "portrait",
+  "lang": "fr",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
