@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d0d0d">
+  <meta name="description" content="Commande chez Food Night : burgers, pizzas, plats. Halal. Livraison jusqu'à 4h.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Food Night">
+  <title>Food Night — Commander</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="hero">
+    <div class="top">
+      <div class="logo"><span class="food">FOOD</span><span class="night">Night</span></div>
+      <div class="halal">حلال<small>HALAL</small></div>
+    </div>
+    <p class="tag">Livraison jusqu'à 4h ! <span>La faim ne dort jamais.</span></p>
+    <div id="status" class="status"></div>
+    <div class="quick">
+      <a class="call" data-tel href="#">📞 <span data-tel-text></span></a>
+      <details class="hours">
+        <summary>🕒 Horaires</summary>
+        <ul>
+          <li><span>Mar, mer, jeu, dim</span><b>19h00 – 2h30</b></li>
+          <li><span>Vendredi, samedi</span><b>19h00 – 4h00</b></li>
+          <li><span>Lundi</span><b class="off">Fermé</b></li>
+        </ul>
+      </details>
+    </div>
+  </header>
+
+  <nav id="tabs" class="tabs"></nav>
+
+  <main>
+    <div id="closed-warn" class="warn" hidden>😴 On est fermés pour le moment. Tu peux préparer ta commande et l'envoyer dès l'ouverture.</div>
+    <div id="menu"></div>
+    <section class="zone">
+      <h2>🛵 Uniquement en livraison</h2>
+      <p id="zones"></p>
+    </section>
+    <footer>Food Night · Halal · <a data-tel href="#"><span data-tel-text></span></a></footer>
+  </main>
+
+  <button id="cartbar" class="cartbar" hidden>
+    <span class="n">0</span><span class="l">Voir mon panier</span><span class="t">0,00 €</span>
+  </button>
+
+  <!-- Panier -->
+  <div id="cart" class="sheet">
+    <div class="backdrop" data-close></div>
+    <div class="panel">
+      <div class="head"><h2>Mon panier</h2><button class="x" data-close aria-label="Fermer">✕</button></div>
+      <div id="lines" class="lines"></div>
+      <div class="foot">
+        <div class="total"><span>Total</span><b id="sum">0,00 €</b></div>
+        <button id="checkout" class="cta">Commander</button>
+        <button id="clear" class="ghost">Vider le panier</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Infos de livraison -->
+  <div id="order" class="sheet">
+    <div class="backdrop" data-close></div>
+    <div class="panel">
+      <div class="head"><h2>Livraison</h2><button class="x" data-close aria-label="Fermer">✕</button></div>
+      <form id="form" class="form" onsubmit="return false">
+        <label>Prénom / Nom<input name="name" required autocomplete="name" placeholder="Ex : Karim"></label>
+        <label>Téléphone<input name="phone" required type="tel" autocomplete="tel" pattern="[0-9 +.]{10,}" placeholder="06 12 34 56 78"></label>
+        <label>Adresse<input name="address" required autocomplete="street-address" placeholder="N°, rue, bâtiment, étage, code…"></label>
+        <label>Ville<select name="city" id="city" required></select></label>
+        <label>Remarques <small>(facultatif)</small><textarea name="notes" rows="2" placeholder="Sans oignons, sauce à part, interphone…"></textarea></label>
+        <fieldset>
+          <legend>Paiement à la livraison</legend>
+          <div class="pay">
+            <label><input type="radio" name="pay" value="Espèces" checked><span>💶 Espèces</span></label>
+            <label><input type="radio" name="pay" value="Carte bancaire"><span>💳 Carte</span></label>
+          </div>
+        </fieldset>
+        <details class="recapbox" open><summary>Récapitulatif</summary><ul id="recap"></ul></details>
+        <div class="total"><span>Total à payer</span><b id="order-sum">0,00 €</b></div>
+        <button id="send-sms" class="cta" type="button">📩 Envoyer par SMS</button>
+        <button id="send-wa" class="cta wa" type="button">💬 Envoyer par WhatsApp</button>
+        <p class="hint">Ton message de commande s'ouvre tout prêt : il ne reste qu'à appuyer sur « Envoyer ». Tu peux aussi appeler le <a data-tel href="#"><span data-tel-text></span></a>.</p>
+      </form>
+    </div>
+  </div>
+
+  <!-- Choix d'option -->
+  <div id="opt" class="sheet small">
+    <div class="backdrop" data-close></div>
+    <div class="panel">
+      <div class="head"><h2 id="opt-title"></h2><button class="x" data-close aria-label="Fermer">✕</button></div>
+      <div id="opt-list"></div>
+      <div class="optfoot"><button id="opt-add" class="cta">Ajouter</button></div>
+    </div>
+  </div>
+
+  <!-- Confirmation -->
+  <div id="done" class="sheet small">
+    <div class="backdrop" data-close></div>
+    <div class="panel done">
+      <div class="big">🛵</div>
+      <h2>C'est presque prêt !</h2>
+      <p>Envoie le message qui vient de s'ouvrir pour valider ta commande de <b id="done-total"></b>. Le restaurant te recontacte pour confirmer.</p>
+      <button id="new-order" class="cta">Nouvelle commande</button>
+      <button class="ghost" data-close>Garder mon panier</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
