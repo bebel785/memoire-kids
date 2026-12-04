@@ -55,17 +55,17 @@
   function renderCtrls() {
     document.querySelectorAll(".ctrl").forEach(el => {
       const id = el.dataset.id, q = qtyOf(id), it = allItems[id];
-      el.innerHTML = q && !it.options
+      el.innerHTML = q && !it.groups
         ? `<button class="round minus" data-act="dec" aria-label="Retirer">−</button><span class="q">${q}</span><button class="round" data-act="add" aria-label="Ajouter">+</button>`
         : `<button class="add" data-act="add">${q ? `<span class="badge">${q}</span>` : ""}+ Ajouter</button>`;
     });
   }
 
   // ---- panier ----
-  function addLine(id, option) {
+  function addLine(id, option, unit) {
     const key = id + "|" + (option || "");
     const l = cart.find(x => x.key === key);
-    l ? l.qty++ : cart.push({ key, id, option: option || "", qty: 1 });
+    l ? l.qty++ : cart.push({ key, id, option: option || "", qty: 1, unit: unit ?? allItems[id].price });
     save(); refresh(); toast(`${allItems[id].name}${option ? " · " + option : ""} ajouté`);
     bump();
   }
@@ -74,7 +74,9 @@
     l.qty += d; if (l.qty <= 0) cart = cart.filter(x => x !== l);
     save(); refresh();
   }
-  const total = () => cart.reduce((s, l) => s + allItems[l.id].price * l.qty, 0);
+  const unitOf = l => l.unit ?? allItems[l.id].price;
+  const lineTotal = l => unitOf(l) * l.qty;
+  const total = () => cart.reduce((s, l) => s + lineTotal(l), 0);
   const count = () => cart.reduce((s, l) => s + l.qty, 0);
 
   function refresh() {
@@ -90,21 +92,63 @@
     if (!cart.length) { box.innerHTML = `<p class="empty">Ton panier est vide.<br>Ajoute un burger, une pizza… 🍔🍕</p>`; }
     else box.innerHTML = cart.map(l => { const it = allItems[l.id]; return `
       <div class="line">
-        <div><b>${esc(it.name)}</b>${l.option ? `<small>${esc(l.option)}</small>` : ""}<span class="lp">${eur(it.price * l.qty)}</span></div>
+        <div><b>${esc(it.name)}</b>${l.option ? `<small>${esc(l.option)}</small>` : ""}<span class="lp">${eur(lineTotal(l))}</span></div>
         <div class="qty"><button class="round minus" data-line="${l.key}" data-d="-1">−</button><span>${l.qty}</span><button class="round" data-line="${l.key}" data-d="1">+</button></div>
       </div>`; }).join("");
     $("#sum").textContent = eur(total());
     $("#checkout").disabled = !cart.length;
   }
 
-  // ---- choix d'option (épicé, boisson…) ----
-  function askOption(id) {
+  // ---- personnalisation (menu, suppléments, options) ----
+  const C = c => (typeof c === "string" ? { name: c, price: 0 } : { price: 0, ...c });
+  let cfg = null; // { id, sel: {groupId: name | Set} }
+  function openConfig(id) {
     const it = allItems[id];
+    cfg = { id, sel: {} };
+    it.groups.forEach(g => { cfg.sel[g.id] = g.type === "many" ? new Set() : (g.choices.length && C(g.choices[0]).hide ? C(g.choices[0]).name : null); });
     $("#opt-title").textContent = it.name;
-    $("#opt-label").textContent = it.options.label;
-    $("#opt-list").innerHTML = it.options.choices.map(c => `<button class="choice" data-choice="${esc(c)}">${esc(c)}</button>`).join("");
-    $("#opt").dataset.id = id;
+    renderConfig();
     open("#opt");
+  }
+  const visible = g => !g.showIf || cfg.sel[g.showIf[0]] === g.showIf[1];
+  function cfgPrice() {
+    const it = allItems[cfg.id];
+    return it.price + it.groups.filter(visible).reduce((s, g) => s + g.choices.map(C)
+      .filter(c => g.type === "many" ? cfg.sel[g.id].has(c.name) : cfg.sel[g.id] === c.name)
+      .reduce((a, c) => a + c.price, 0), 0);
+  }
+  function renderConfig() {
+    const it = allItems[cfg.id];
+    $("#opt-list").innerHTML = it.groups.filter(visible).map(g => `
+      <div class="grp">
+        <h4>${esc(g.label)}${g.type === "one" && !C(g.choices[0]).hide ? ' <span class="req">obligatoire</span>' : g.type === "many" ? ' <span class="opt">facultatif</span>' : ""}</h4>
+        <div class="choices${g.type === "many" ? " multi" : ""}">
+          ${g.choices.map(C).map(c => {
+            const on = g.type === "many" ? cfg.sel[g.id].has(c.name) : cfg.sel[g.id] === c.name;
+            return `<button class="choice${on ? " on" : ""}" data-g="${g.id}" data-c="${esc(c.name)}">
+              <span>${esc(c.name)}${c.note ? `<small>${esc(c.note)}</small>` : ""}</span>${c.price ? `<em>+${eur(c.price)}</em>` : ""}</button>`;
+          }).join("")}
+        </div>
+      </div>`).join("");
+    const missing = it.groups.filter(visible).some(g => g.type === "one" && !cfg.sel[g.id]);
+    const btn = $("#opt-add");
+    btn.disabled = missing;
+    btn.textContent = missing ? "Fais ton choix" : `Ajouter · ${eur(cfgPrice())}`;
+  }
+  function pickChoice(gid, name) {
+    const g = allItems[cfg.id].groups.find(x => x.id === gid);
+    if (g.type === "many") { const s = cfg.sel[gid]; s.has(name) ? s.delete(name) : s.add(name); }
+    else cfg.sel[gid] = name;
+    renderConfig();
+  }
+  function confirmConfig() {
+    const it = allItems[cfg.id], parts = [];
+    it.groups.filter(visible).forEach(g => {
+      const chosen = g.choices.map(C).filter(c => g.type === "many" ? cfg.sel[g.id].has(c.name) : cfg.sel[g.id] === c.name);
+      chosen.forEach(c => { if (c.hide) return; parts.push(g.id === "supp" ? "+ " + c.name : c.name + (c.note ? " (" + c.note + ")" : "")); });
+    });
+    addLine(cfg.id, parts.join(" · "), cfgPrice());
+    close("#opt");
   }
 
   // ---- feuilles (panier / commande / option) ----
@@ -113,7 +157,7 @@
 
   // ---- message de commande ----
   function message() {
-    const lines = cart.map(l => { const it = allItems[l.id]; return `• ${l.qty} x ${it.name}${l.option ? " (" + l.option + ")" : ""} — ${eur(it.price * l.qty)}`; });
+    const lines = cart.map(l => { const it = allItems[l.id]; return `• ${l.qty} x ${it.name}${l.option ? " (" + l.option + ")" : ""} — ${eur(lineTotal(l))}`; });
     return [
       "🍔 NOUVELLE COMMANDE — Food Night",
       "",
@@ -168,10 +212,11 @@
     if (!t) return;
     if (t.dataset.act) {
       const id = t.closest(".ctrl").dataset.id;
-      if (t.dataset.act === "add") allItems[id].options ? askOption(id) : addLine(id);
+      if (t.dataset.act === "add") allItems[id].groups ? openConfig(id) : addLine(id);
       else { const l = [...cart].reverse().find(x => x.id === id); if (l) changeLine(l.key, -1); }
     }
-    if (t.dataset.choice) { addLine($("#opt").dataset.id, t.dataset.choice); close("#opt"); }
+    if (t.dataset.g) pickChoice(t.dataset.g, t.dataset.c);
+    if (t.id === "opt-add") confirmConfig();
     if (t.dataset.line) changeLine(t.dataset.line, +t.dataset.d);
     if (t.dataset.close !== undefined) close("#" + t.closest(".sheet").id);
     if (t.id === "cartbar") open("#cart");
@@ -185,7 +230,7 @@
     const f = $("#form");
     Object.entries(client).forEach(([k, v]) => { if (f.elements[k]) { if (f.elements[k].length && f.elements[k][0]?.type === "radio") { [...f.elements[k]].forEach(r => (r.checked = r.value === v)); } else f.elements[k].value = v; } });
     $("#order-sum").textContent = eur(total());
-    $("#recap").innerHTML = cart.map(l => `<li><span>${l.qty} × ${esc(allItems[l.id].name)}${l.option ? " · " + esc(l.option) : ""}</span><span>${eur(allItems[l.id].price * l.qty)}</span></li>`).join("");
+    $("#recap").innerHTML = cart.map(l => `<li><span>${l.qty} × ${esc(allItems[l.id].name)}${l.option ? " · " + esc(l.option) : ""}</span><span>${eur(lineTotal(l))}</span></li>`).join("");
   }
   $("#form").addEventListener("input", () => { client = Object.fromEntries(new FormData($("#form")).entries()); save(); });
 
